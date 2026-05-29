@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>寰宇飞行模拟2026 | Liquid Glass · 液态光感视界</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #05070c;
+            color: #eef2ff;
+            line-height: 1.4;
+            scroll-behavior: smooth;
+            overflow-x: hidden;
+        }
+
+        /* ========= 动态背景层：5张图片轮换（含新增东方航空客舱图） ========= */
+        .bg-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -3;
+        }
+        .bg-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center 30%;
+            background-repeat: no-repeat;
+            opacity: 0;
+            transition: opacity 1.5s cubic-bezier(0.23, 1, 0.32, 1);
+            filter: brightness(0.62) saturate(1.15) contrast(1.08);
+            transform: scale(1.02);
+            animation: subtleZoom 30s infinite alternate;
+        }
+        .bg-img.active {
+            opacity: 1;
+        }
+        @keyframes subtleZoom {
+            0% { transform: scale(1.02); }
+            100% { transform: scale(1.09); }
+        }
+
+        /* 高级液态光晕覆盖层 — 模拟光线反射/折射氛围 */
+        .liquid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background: radial-gradient(circle at 40% 50%, rgba(15, 25, 55, 0.4), rgba(2, 6, 23, 0.7));
+            backdrop-filter: blur(1.5px);
+            pointer-events: none;
+        }
+        .liquid-overlay::before {
+            content: "";
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            top: -50%;
+            left: -50%;
+            background: radial-gradient(circle at 30% 40%, rgba(80, 180, 255, 0.1), rgba(160, 100, 255, 0.02));
+            animation: slowShift 26s infinite alternate;
+        }
+        @keyframes slowShift {
+            0% { transform: translate(0,0) rotate(0deg); opacity: 0.4; }
+            100% { transform: translate(3%,2%) rotate(1deg); opacity: 0.9; }
+        }
+
+        /* ========= APPLE 液态玻璃核心 — 多层折射+反射+模糊+阴影 ========= */
+        /* 基础玻璃卡片 (增强版分层结构) */
+        .glass-card {
+            position: relative;
+            background: rgba(12, 20, 32, 0.38);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-radius: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 25px 42px -14px rgba(0, 0, 0, 0.5), inset 0 0 0 0.8px rgba(255, 255, 255, 0.12);
+            transition: all 0.45s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            overflow: hidden;
+        }
+        .glass-card:hover {
+            background: rgba(20, 32, 55, 0.6);
+            border-color: rgba(255, 255, 255, 0.45);
+            transform: translateY(-5px) scale(1.01);
+            box-shadow: 0 32px 52px -18px rgba(0, 0, 0, 0.7), inset 0 0 0 1.2px rgba(255, 255, 255, 0.28);
+        }
+
+        /* 高光反射层 (Specular Highlight) — 模拟玻璃边缘光线反射 */
+        .glass-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 1.6px;
+            background: linear-gradient(125deg, rgba(255, 255, 245, 0.4) 0%, rgba(80, 200, 255, 0.55) 35%, rgba(210, 130, 255, 0.4) 70%, rgba(255, 255, 200, 0.2) 100%);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask-composite: exclude;
+            pointer-events: none;
+            transition: opacity 0.4s;
+            opacity: 0.9;
+        }
+        .glass-card:hover::after {
+            opacity: 1;
+            background: linear-gradient(125deg, rgba(255, 245, 210, 0.6), #7ad0ff, #c28eff);
+        }
+
+        /* 液态折射与动态变形层 — 通过 SVG 滤镜实现边缘折射 (仿Apple Liquid Glass) */
+        .glass-card {
+            --shine-x: 0px;
+            --shine-y: 0px;
+            --shine-int: 0;
+        }
+        /* 用于折射的伪元素 (叠加置换映射) */
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: calc(var(--shine-y) - 260px);
+            left: calc(var(--shine-x) - 260px);
+            width: 520px;
+            height: 520px;
+            background: radial-gradient(circle, rgba(255, 245, 225, 0.28), rgba(100, 180, 255, 0.12) 40%, transparent 75%);
+            border-radius: 50%;
+            opacity: calc(var(--shine-int) * 0.65);
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            z-index: 2;
+            mix-blend-mode: overlay;
+            filter: blur(12px);
+        }
+
+        /* 内高光阴影深度 (模拟透镜内折射边缘) */
+        .glass-inner-shine {
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.15), inset 2px 2px 4px rgba(255, 255, 255, 0.2), inset -2px -2px 4px rgba(0, 0, 0, 0.05);
+            z-index: 3;
+        }
+
+        /* 卡片内文字/内容层 (确保对比度) */
+        .glass-content {
+            position: relative;
+            z-index: 4;
+        }
+
+        /* 导航栏 (液态玻璃增强版) */
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            backdrop-filter: blur(28px) saturate(180%);
+            background: rgba(6, 10, 22, 0.45);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 1.8rem;
+            background: linear-gradient(135deg, #FFF, #8ad0ff, #CBA6FF);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.02em;
+        }
+
+        .nav-links a {
+            color: rgba(238, 242, 255, 0.85);
+            margin-left: 2rem;
+            text-decoration: none;
+            font-weight: 500;
+            transition: 0.25s;
+            backdrop-filter: blur(4px);
+        }
+        .nav-links a:hover { color: white; text-shadow: 0 0 8px rgba(100, 200, 255, 0.7); }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; }
+        .hero { text-align: center; padding: 5rem 1rem 7rem; }
+        .hero h1 {
+            font-size: clamp(3rem, 8vw, 5.8rem);
+            font-weight: 800;
+            background: linear-gradient(125deg, #F0F9FF, #B3F0FF, #7AA9FF, #E0AAFF);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 18px rgba(0,0,0,0.3);
+        }
+        .btn-group {
+            margin-top: 2rem;
+            display: flex;
+            gap: 1.2rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 0.85rem 2rem;
+            border-radius: 3rem;
+            font-weight: 600;
+            text-decoration: none;
+            backdrop-filter: blur(12px);
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(105deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05));
+            border: 1px solid rgba(255,255,240,0.75);
+            color: white;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+        }
+        .btn-primary:hover {
+            background: rgba(255,255,255,0.28);
+            transform: scale(1.03);
+            box-shadow: 0 6px 18px rgba(80,160,255,0.45);
+        }
+        .btn-outline {
+            border: 1px solid #7ac7ff;
+            color: #caf0ff;
+            background: rgba(122,199,255,0.08);
+        }
+        .btn-outline:hover {
+            background: rgba(122,199,255,0.25);
+            box-shadow: 0 0 14px rgba(122,199,255,0.4);
+        }
+        .section-title {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            border-left: 5px solid #38bdf8;
+            padding-left: 1rem;
+            backdrop-filter: blur(5px);
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+            gap: 2rem;
+        }
+        .feature-card {
+            padding: 2rem;
+            border-radius: 2rem;
+            background: rgba(12, 20, 34, 0.45);
+            backdrop-filter: blur(18px);
+            transition: all 0.3s;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .feature-card i {
+            font-size: 2.4rem;
+            background: linear-gradient(145deg, #9ae0ff, #3b82f6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 1rem;
+        }
+        .badge {
+            background: rgba(255,255,255,0.12);
+            border-radius: 2rem;
+            padding: 0.2rem 1rem;
+            font-size: 0.75rem;
+            display: inline-block;
+            margin: 0.5rem 0;
+            backdrop-filter: blur(6px);
+        }
+        .compare-table {
+            width: 100%;
+            background: rgba(12, 22, 42, 0.55);
+            backdrop-filter: blur(18px);
+            border-radius: 2rem;
+            overflow: hidden;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .compare-table th, .compare-table td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .metric {
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(8px);
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.85rem;
+        }
+        .link-smart {
+            color: #b0dcff;
+            text-decoration: none;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 12px;
+            transition: 0.2s;
+        }
+        .link-smart:hover { color: white; text-shadow: 0 0 3px #7ac7ff; }
+        footer {
+            margin-top: 5rem;
+            padding: 3rem 0;
+            border-top: 1px solid rgba(255,255,255,0.12);
+            text-align: center;
+        }
+        .quote-card {
+            font-style: italic;
+            background: rgba(0,0,0,0.3);
+            backdrop-filter: blur(14px);
+            border-radius: 1.8rem;
+            padding: 1.5rem;
+        }
+
+        /* 适应移动端 */
+        @media (max-width: 600px){
+            .section-title{font-size:1.7rem;}
+            .hero{padding:2rem 0 4rem;}
+            .navbar { padding: 0.8rem 1rem; }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0c18; }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<!-- 动态背景层：5 张图片 （包含新提供的东方航空客舱图） -->
+<div class="bg-layer">
+    <!-- 索引 0 : 驾驶舱/气动效果 -->
+    <div class="bg-img" data-index="0" style="background-image: url('cockpit.jpg');"></div>
+    <!-- 索引 1 : 漂亮城市风光 (日景) -->
+    <div class="bg-img" data-index="1" style="background-image: url('city_day.jpg');"></div>
+    <!-- 索引 2 : 震撼城市夜景 -->
+    <div class="bg-img" data-index="2" style="background-image: url('city_night.jpg');"></div>
+    <!-- 索引 3 : 超有氛围夜景 -->
+    <div class="bg-img" data-index="3" style="background-image: url('runway_night.jpg');"></div>
+    <!-- 索引 4 : 新增东方航空客舱/城市风光（用户最新提供） -->
+    <div class="bg-img" data-index="4" style="background-image: url('china_eastern_cabin.png');"></div>
+</div>
+<div class="liquid-overlay"></div>
+
+<div class="navbar">
+    <div class="logo">🌍 UNIVERSAL SIM <span style="font-size:0.85rem;">2026</span></div>
+    <div class="nav-links">
+        <a href="#core">定位</a>
+        <a href="#features">创新</a>
+        <a href="#compare">对比</a>
+        <a href="#ecosystem">生态</a>
+        <a href="https://www.universalsimulator.com" target="_blank">官网</a>
+    </div>
+</div>
+
+<main class="container">
+    <!-- HERO 区域 -->
+    <div class="hero">
+        <div class="glass-card" style="display: inline-block; padding: 0.6rem 1.8rem; margin-bottom: 2rem; border-radius: 100px; backdrop-filter: blur(18px);">
+            <span style="font-weight:500;">✈️ 2026.10.01 全球启航 · 即刻预约 | Liquid Glass Edition</span>
+        </div>
+        <h1>寰宇飞行模拟2026<br><span style="font-size: 0.5em;">Universal Flight Simulator 2026</span></h1>
+        <div class="sub" style="font-size:1.2rem; margin-top:1rem; opacity:0.95;">让专业与乐趣共舞，重塑飞行边界<br>✨ 液态玻璃 UI · 边缘折射 · 实时反射高光 ✨</div>
+        <div class="btn-group">
+            <a href="https://www.universalsimulator.com/preorder" target="_blank" class="btn btn-primary">预订早鸟特权 <i class="fas fa-arrow-right"></i></a>
+            <a href="#features" class="btn btn-outline">探索革新 <i class="fas fa-play"></i></a>
+        </div>
+    </div>
+
+    <!-- 核心定位 -->
+    <section id="core">
+        <div class="section-title">🎯 核心定位 · Core Vision</div>
+        <div class="glass-card" style="padding: 2rem;">
+            <div class="glass-content">
+                <div style="font-size: 1.4rem; font-weight: 700;">「真实与自由的完美平衡」<br><span style="font-size: 1rem; opacity:0.8;">Perfect Balance of Authenticity & Liberty</span></div>
+                <p style="margin-top: 1rem;">以专业级飞行模拟为核心，融合智能化交互设计，兼顾硬核玩家与休闲用户的多元需求。<br><span style="opacity:0.7;">Pro-level physics + smart interaction – for aviation enthusiasts and casual explorers.</span></p>
+                <div class="metric-list" style="display:flex; gap:1rem; flex-wrap:wrap; margin:1.5rem 0;">
+                    <span class="metric"><i class="fas fa-globe-americas"></i> 全球航空生态</span>
+                    <span class="metric"><i class="fas fa-chart-line"></i> 自适应学习</span>
+                    <span class="metric"><i class="fas fa-hand-peace"></i> 零门槛·深度自由</span>
+                </div>
+                <p><strong>愿景 Vision：</strong> “让每个人都能在掌心感受蓝天的自由” — Through innovation, we break barriers, building an aviation metaverse.</p>
+                <a class="link-smart" href="https://www.baidu.com/s?wd=飞行模拟+自适应学习系统+AI" target="_blank">🔍 了解自适应飞行训练技术 →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 核心特色 (所有卡片均升级为液态玻璃效果) -->
+    <section id="features">
+        <div class="section-title">✨ 划时代创新 · Core Innovations</div>
+        <div class="grid-2">
+            <div class="feature-card glass-card"><div class="glass-content"><i class="fas fa-microchip"></i><h3>双模智能飞行系统</h3><div class="badge">专业模式 + 智能休闲 + AI自适应</div><p><strong>专业模式</strong>：完整Navaid导航、IFR、真实航电(FMC/GPS)，支持VR/飞行控制器。<br><strong>智能休闲模式</strong>：AI辅助+“一键任务生成器”，救援任务、观光航线即刻体验。<br><strong>自适应学习</strong>：动态评估玩家水平，平滑引导新手蜕变为王牌。</p><a class="link-smart" href="https://www.baidu.com/s?wd=双模智能飞行系统+AI辅助+飞行模拟" target="_blank">📘 科普：AI辅助飞行原理 <i class="fas fa-external-link-alt"></i></a></div></div>
+            <div class="feature-card glass-card"><div class="glass-content"><i class="fas fa-map"></i><h3>全球动态实景地图</h3><div class="badge">混合现实地景 + 4万+机场 + 玩家共创</div><p>融合NASA卫星与AI生成，1:1全球地景，4K纹理实时流加载，车流/野生动物动态刷新。开放地景编辑器，自定义机场/赛道。</p><div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;"><a class="link-smart" href="https://www.amap.com" target="_blank">🗺️ 预览高德地图实景</a><a class="link-smart" href="https://maps.apple.com" target="_blank">📍 预览Apple地图导航</a></div><a class="link-smart" href="https://www.baidu.com/s?wd=全球动态地景+混合现实地图技术+飞行模拟" target="_blank">🌎 了解AI生成地形技术 →</a></div></div>
+            <div class="feature-card glass-card"><div class="glass-content"><i class="fas fa-atom"></i><h3>革命性物理引擎</h3><div class="badge">六自由度 + 动态气象引擎</div><p>多层级飞行动力学：从简化休闲到六自由度刚体模拟，气流扰动、发动机热衰减、结冰积雨。动态气象引擎对接全球气象数据，模拟微下击暴流。</p><a class="link-smart" href="https://www.baidu.com/s?wd=飞行模拟+六自由度物理引擎+气动模型" target="_blank">⚡ 科普：超真实气动模拟 →</a></div></div>
+            <div class="feature-card glass-card"><div class="glass-content"><i class="fas fa-cloud-upload-alt"></i><h3>全平台 · 无缝跨设备</h3><div class="badge">手机→PC→VR | 云端协同</div><p>云端核心数据，本地仅渲染视野，中端手机流畅运行。跨设备任务同步，支持VR/AR热切换，性能自适应渲染 (8K光追+DLSS)。</p><a class="link-smart" href="https://www.baidu.com/s?wd=云端协同渲染+跨平台飞行模拟" target="_blank">☁️ 云端架构深度解读 →</a></div></div>
+            <div class="feature-card glass-card"><div class="glass-content"><i class="fas fa-users"></i><h3>全球实时空域 · 社交生态</h3><div class="badge">编队飞行 / ATC模拟 / 任务工坊</div><p>实时在线空域，与全球飞行员编队飞行、ATC交互。任务工坊与赛事平台，设计仪表考核、特技挑战，虚拟航空俱乐部。</p><a class="link-smart" href="https://www.baidu.com/s?wd=飞行模拟+实时空域+社交UGC平台" target="_blank">👥 探索虚拟航空社区生态 →</a></div></div>
+            <div class="feature-card glass-card"><div class="glass-content"><i class="fas fa-robot"></i><h3>AI副驾驶2.0 (前瞻)</h3><div class="badge">大模型驱动 · 语音交互</div><p>智能副驾驶实时建议，语音执行指令，模拟塔台对话。让飞行不再孤独，AI辅助进阶成为专业机长。</p><a class="link-smart" href="https://www.baidu.com/s?wd=AI副驾驶+大模型+飞行模拟器" target="_blank">🤖 深度了解AI副驾驶技术 <i class="fas fa-external-link-alt"></i></a></div></div>
+        </div>
+    </section>
+
+    <!-- 技术亮点 -->
+    <section><div class="section-title">⚙️ 技术巅峰 · Tech Excellence</div><div class="grid-2"><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-server" style="font-size:2rem;"></i><h3>分布式物理计算</h3><p>边缘服务器处理复杂流体力学，低延迟高拟真。<br><span style="opacity:0.7;">Distributed physics for high fidelity.</span></p><a class="link-smart" href="https://www.baidu.com/s?wd=分布式物理计算+流体力学+飞行模拟" target="_blank">🔬 技术科普</a></div></div><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-cloud-sun"></i><h3>AI气象预测引擎</h3><p>神经网络生成未来72小时模拟天气，支持“时间回溯”飞行。<br><span style="opacity:0.7;">Neural weather engine.</span></p><a class="link-smart" href="https://www.baidu.com/s?wd=AI气象预测引擎+飞行模拟+神经网络" target="_blank">🌦️ 深度学习气象模拟</a></div></div><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-sliders-h"></i><h3>模块化航电系统</h3><p>自由组合仪表，Python脚本编写自动驾驶逻辑。<br><span style="opacity:0.7;">Custom avionics + open scripting.</span></p><a class="link-smart" href="https://www.baidu.com/s?wd=模块化航电+自定义自动驾驶+飞行模拟" target="_blank">✈️ 航电定制科普</a></div></div><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-hand-peace"></i><h3>触觉反馈技术</h3><p>力反馈摇杆+座椅振动模拟真实G力变化。<br><span style="opacity:0.7;">Haptic feedback & force sim.</span></p><a class="link-smart" href="https://www.baidu.com/s?wd=飞行模拟+触觉反馈+G力模拟" target="_blank">🎮 触觉沉浸技术</a></div></div></div></section>
+
+    <!-- 对比表格 -->
+    <section id="compare"><div class="section-title">📊 寰宇领航 · 对比优势 <span style="font-size:1rem;">vs Microsoft Flight Simulator 2020</span></div><div class="glass-card" style="overflow-x:auto;"><table class="compare-table"><thead><tr><th>维度</th><th>微软飞行模拟2020</th><th>寰宇飞行模拟2026</th></tr></thead><tbody><tr><td>入门难度</td><td>高 (需飞行知识)</td><td>中低 · 智能辅助+自适应学习系统</td></tr><tr><td>设备兼容</td><td>高性能PC/主机</td><td>全平台(手机→PC→VR)无缝切换</td></tr><tr><td>地图生态</td><td>静态高精度地图</td><td>动态混合现实+玩家共创内容</td></tr><tr><td>社交深度</td><td>基础联机</td><td>全球实时空域+UGC任务/赛事生态</td></tr><tr><td>商业模式</td><td>买断制</td><td>免费基础版+订阅Pro+创作者市场</td></tr><tr><td>前沿技术</td><td>传统渲染</td><td>量子计算辅助模拟(未来规划)</td></tr></tbody></table><div style="padding:1rem; text-align:center;"><a class="link-smart" href="https://www.baidu.com/s?wd=寰宇飞行模拟2026+对比微软飞行模拟" target="_blank">📖 完整对比白皮书及深度评测 →</a></div></div></section>
+
+    <!-- 生态 -->
+    <section id="ecosystem"><div class="section-title">💎 可持续生态 · 创享未来</div><div class="glass-card" style="padding:2rem;"><div class="glass-content"><div style="display:flex; flex-wrap:wrap; gap:1.5rem; justify-content:space-between;"><div><i class="fas fa-gem"></i> <strong>免费-订阅混合</strong><br>基础版免费含10架飞机+核心地图；“寰宇Pro”解锁军用机型、高级天气模拟。</div><div><i class="fas fa-store"></i> <strong>内容市场与创作者分成</strong><br>玩家创作任务/涂装/机场可交易，收益共享。</div><div><i class="fas fa-graduation-cap"></i> <strong>B端合作认证</strong><br>航校模拟认证平台，虚拟招聘挑战直通航司面试。</div></div><div class="metric-list" style="margin-top:1.5rem; gap:0.8rem; display:flex; flex-wrap:wrap;"><span class="metric"><i class="fas fa-trophy"></i> 全球飞行大赛</span><span class="metric"><i class="fas fa-chart-simple"></i> 玩家经济体系</span><span class="metric"><i class="fas fa-hand-holding-usd"></i> 创作者基金</span></div><a class="link-smart" href="https://www.universalsimulator.com/creator" target="_blank">👉 立即成为创作者，入驻市场 →</a></div></div></section>
+
+    <!-- 未来蓝图 -->
+    <section><div class="section-title">🚀 超越天际 · 未来蓝图 Beyond Horizon</div><div class="grid-2"><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-vr-cardboard"></i><h3>元宇宙航空港</h3><p>虚拟航空枢纽，玩家可交易飞机、租赁停机位，开设虚拟航空公司。</p><a class="link-smart" href="https://www.baidu.com/s?wd=元宇宙+航空+飞行模拟" target="_blank">🌌 探索元宇宙航空概念</a></div></div><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-atom"></i><h3>量子飞行模拟</h3><p>量子计算在多体流体力学中的应用，突破物理精度极限。</p><a class="link-smart" href="https://www.baidu.com/s?wd=量子计算+流体力学+飞行模拟" target="_blank">⚛️ 量子物理引擎前沿</a></div></div><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-plane-departure"></i><h3>现实航班联动</h3><p>与真实航班数据同步，玩家可“接管”虚拟航班体验实时航线与天气。</p><a class="link-smart" href="https://www.baidu.com/s?wd=真实航班数据联动+飞行模拟器" target="_blank">✈️ 实时联动科技解读</a></div></div><div class="glass-card" style="padding:1.8rem;"><div class="glass-content"><i class="fas fa-brain"></i><h3>AI副驾驶2.0进化版</h3><p>多模态大模型副驾驶，深度情感交互，成为最默契的飞行伙伴。</p><a class="link-smart" href="https://www.baidu.com/s?wd=多模态AI副驾驶+飞行模拟器+大语言模型" target="_blank">🧠 AI副驾驶终极形态科普</a></div></div></div></section>
+
+    <!-- 证言 -->
+    <section><div class="section-title">✈️ 飞行员证言 · 云中回声</div><div class="grid-2"><div class="quote-card glass-card"><div class="glass-content"><i class="fas fa-quote-left"></i> 从零基础到爱上仪表飞行，自适应系统让我像真实学员一样成长。这是革命！<br><strong>— @SkyPilot_Leo</strong></div></div><div class="quote-card glass-card"><div class="glass-content"><i class="fas fa-quote-left"></i> 跨平台体验惊为天人，手机上规划航线，VR里身临其境，寰宇做到了。<br><strong>— 真实飞行员 / 测试员 Nina</strong></div></div><div class="quote-card glass-card"><div class="glass-content"><i class="fas fa-quote-left"></i> 地景编辑器太自由了，和朋友设计空中赛道，航空元宇宙从这开始。<br><strong>— 创作工坊月度冠军 @WingCrafter</strong></div></div></div></section>
+
+    <!-- 地图预览及科普 -->
+    <section><div class="glass-card" style="padding:1.8rem; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;"><div class="glass-content"><i class="fas fa-map-marked-alt" style="font-size:2rem;"></i> <strong>即时导航渲染预览</strong><br>感受全球实景地图的震撼细节</div><div style="display:flex; gap:12px;"><a href="https://www.amap.com" target="_blank" class="btn btn-outline" style="padding:0.5rem 1.2rem;">🗺️ 高德地图预览</a><a href="https://maps.apple.com" target="_blank" class="btn btn-outline" style="padding:0.5rem 1.2rem;">📱 Apple地图预览</a></div></div><div class="glass-card" style="margin-top:2rem; padding:1.5rem; text-align:center;"><div class="glass-content"><i class="fas fa-graduation-cap" style="font-size:2rem;"></i><h3>飞行科普智识库 · AI知识一键直达</h3><p>想深入理解AI副驾驶、流体力学、动态气象？点击下方探索百度百科级科普</p><div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:12px;"><a class="link-smart" href="https://www.baidu.com/s?wd=AI副驾驶+大模型+航空" target="_blank">🤖 AI副驾驶原理</a><a class="link-smart" href="https://www.baidu.com/s?wd=飞行模拟+动态气象引擎" target="_blank">🌪️ 气象引擎技术</a><a class="link-smart" href="https://www.baidu.com/s?wd=六自由度飞行动力学模型" target="_blank">📐 六自由度物理模型</a></div></div></div></section>
+
+    <!-- 最终发布 + 社群按钮 -->
+    <section><div class="glass-card" style="text-align:center; padding:2rem;"><div class="glass-content"><i class="fas fa-calendar-alt" style="font-size:2rem;"></i><h2 style="margin:0.5rem 0;">预计发布 · Launch Date</h2><div style="font-size:2.2rem; font-weight:800; background:linear-gradient(135deg,#caf0ff,#5dade2); background-clip:text; -webkit-background-clip:text; color:transparent;">2026年10月1日</div><p>开发团队：Glorious的工作室兼飞机研究所 | Glorious Studio & Aerospace Lab</p><div style="margin:1rem 0;"><a href="https://www.universalsimulator.com" target="_blank" style="font-size:1.2rem;">🌐 官网 Official: www.universalsimulator.com <i class="fas fa-external-link-alt"></i></a></div><div class="btn-group" style="justify-content:center;"><a href="https://www.universalsimulator.com/newsletter" target="_blank" class="btn btn-primary"><i class="fas fa-envelope"></i> 订阅动态</a><a href="https://qun.qq.com/universal-share/share?ac=1&authKey=E0wf5w4vqXDVmsXN2c70sN3Y9WZWDebMV5Mq3O1hqBBksSkkGgwzCbgg0k6om8Q7&busi_data=eyJncm91cENvZGUiOiIxMTA3MjY1NTIwIiwidG9rZW4iOiJ5bzRJaVI4d3ZYQXFMOWxmakRBRThlOGRYSUxTYkc4ZDlJTFhERzV0MTZuWE9DZ0RNcmN0cmVmR2ZPWlFYNTlsIiwidWluIjoiMjEwMDg5OTIxNCJ9&data=CVXdXM3EUlZZDlo9bwHc9IpEQ4_pDN0GgeKony28FIhTiWxFb1JknM7emRMaWu9Xeb4v5jher8gebtutWoc2QQ&svctype=4&tempid=h5_group_info" target="_blank" class="btn btn-outline"><i class="fab fa-discord"></i> 加入社群</a></div></div></div></section>
+</main>
+
+<footer><div class="container"><p>© 2026 Glorious Studio — 寰宇飞行模拟 Universal Flight Simulator | 液态玻璃设计 · 重塑航空边界</p><p style="margin-top:1rem;">中英双语体验 · 开启你的全球飞行生涯 | Bilingual experience · Take off into the new era</p><p><a href="https://www.universalsimulator.com/legal" target="_blank">隐私条款</a> · <a href="https://www.universalsimulator.com/career" target="_blank">加入我们</a> · <a href="https://www.universalsimulator.com/help" target="_blank">飞行学院</a></p></div></footer>
+
+<script>
+    (function() {
+        // 液态玻璃鼠标跟随光晕 (增强折射光感)
+        const cards = document.querySelectorAll('.glass-card');
+        cards.forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                card.style.setProperty('--shine-x', `${x}px`);
+                card.style.setProperty('--shine-y', `${y}px`);
+                card.style.setProperty('--shine-int', '1');
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.setProperty('--shine-int', '0');
+            });
+            // 移动端触摸适配
+            card.addEventListener('touchmove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const touch = e.touches[0];
+                if (touch) {
+                    card.style.setProperty('--shine-x', (touch.clientX - rect.left) + 'px');
+                    card.style.setProperty('--shine-y', (touch.clientY - rect.top) + 'px');
+                    card.style.setProperty('--shine-int', '0.7');
+                }
+            });
+            card.addEventListener('touchend', () => {
+                card.style.setProperty('--shine-int', '0');
+            });
+        });
+
+        // 动态背景切换 (基于滚动区域视觉，包括新增的第5张图)
+        const bgImgs = document.querySelectorAll('.bg-img');
+        const sectionsMap = [
+            { selector: '.hero', bgIndex: 2 },        // 城市夜景
+            { selector: '#core', bgIndex: 4 },        // 东方航空客舱图 (新增)
+            { selector: '#features', bgIndex: 1 },    // 城市日景
+            { selector: '#compare', bgIndex: 0 },     // 驾驶舱气动
+            { selector: '#ecosystem', bgIndex: 3 },   // 跑道夜景
+            { selector: 'section:nth-of-type(6)', bgIndex: 2 },
+            { selector: 'section:nth-of-type(7)', bgIndex: 4 }
+        ];
+        function setActiveBackground(index) {
+            if (!bgImgs[index]) return;
+            bgImgs.forEach((img, i) => {
+                if (i === index) img.classList.add('active');
+                else img.classList.remove('active');
+            });
+        }
+        function updateBgByScroll() {
+            let maxVisible = 0;
+            let bestIndex = 2;
+            for (let map of sectionsMap) {
+                const el = document.querySelector(map.selector);
+                if (el) {
+                    const rect = el.getBoundingClientRect();
+                    const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+                    if (visible > maxVisible && visible > 80) {
+                        maxVisible = visible;
+                        bestIndex = map.bgIndex;
+                    }
+                }
+            }
+            setActiveBackground(bestIndex);
+        }
+        setActiveBackground(2);
+        window.addEventListener('scroll', () => requestAnimationFrame(updateBgByScroll));
+        window.addEventListener('resize', updateBgByScroll);
+
+        // 平滑背景视差鼠标微移 (增强液态生动感)
+        document.body.addEventListener('mousemove', (e) => {
+            const activeImg = document.querySelector('.bg-img.active');
+            if (activeImg) {
+                const moveX = (e.clientX / window.innerWidth) * 12;
+                const moveY = (e.clientY / window.innerHeight) * 8;
+                activeImg.style.transform = `scale(1.04) translate(${moveX * 0.04}px, ${moveY * 0.03}px)`;
+            }
+        });
+    })();
+</script>
+</body>
+</html>
